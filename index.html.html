@@ -455,6 +455,14 @@
         </div>
       </div>
 
+      <div id="weekly-part-card" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-white">部位別 週間セット数</h3>
+          <p id="weekly-part-sub" class="text-[11px] text-slate-400">本番セット（✓完了）の数 / 目標 週20セット</p>
+        </div>
+        <div id="weekly-part-list" class="space-y-2.5"></div>
+      </div>
+
       <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-2">
         <div class="flex items-center justify-between">
           <div>
@@ -2726,6 +2734,54 @@
       renderHistoryDetailViewer();
     };
 
+    const WEEKLY_SET_TARGET = 20;
+    const BODY_PARTS = ['胸', '背中', '脚', '肩', '腕', '体幹'];
+
+    function countWeeklySetsByPart(weekDates) {
+      const counts = {};
+      BODY_PARTS.forEach(b => { counts[b] = 0; });
+      weekDates.forEach(d => {
+        if (!isOnOrAfterStart(d)) return;
+        const log = appState.logs[d];
+        if (!log || !log.exercises) return;
+        log.exercises.forEach(en => {
+          const m = getExerciseById(en.exerciseId);
+          if (isCardioExercise(m) || !(m.category in counts)) return;
+          counts[m.category] += (en.sets || []).filter(st => !st.isWarmup && st.completed).length;
+        });
+      });
+      return counts;
+    }
+
+    function renderWeeklyPartVolume() {
+      const listEl = document.getElementById('weekly-part-list');
+      if (!listEl) return;
+      const today = getTodayDateString();
+      const thisWeek = getWeekRangeStrings(today);
+      const lastWeek = getWeekRangeStrings(formatDateOffset(today, -7));
+      const cur = countWeeklySetsByPart(thisWeek);
+      const prev = countWeeklySetsByPart(lastWeek);
+      document.getElementById('weekly-part-sub').textContent = `今週 ${thisWeek[0].slice(5).replace('-', '/')}〜${thisWeek[6].slice(5).replace('-', '/')} ／ 本番セット（✓完了）／ 目標 週${WEEKLY_SET_TARGET}セット`;
+      const lastWeekHasData = lastWeek.some(isOnOrAfterStart);
+      listEl.innerHTML = BODY_PARTS.map(part => {
+        const n = cur[part];
+        const pct = Math.min(100, Math.round(n / WEEKLY_SET_TARGET * 100));
+        let color = 'bg-rose-400', label = `あと${WEEKLY_SET_TARGET - n}セット`;
+        if (n >= WEEKLY_SET_TARGET) { color = 'bg-emerald-400'; label = n === WEEKLY_SET_TARGET ? '達成' : `達成 (+${n - WEEKLY_SET_TARGET})`; }
+        else if (n >= WEEKLY_SET_TARGET * 0.5) { color = 'bg-amber-400'; }
+        const diff = n - prev[part];
+        const cmp = lastWeekHasData ? `先週 ${prev[part]}（${diff >= 0 ? '+' : ''}${diff}）` : '';
+        return `
+          <div>
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="text-white">${part} <span class="text-slate-300">${n}</span><span class="text-slate-500"> / ${WEEKLY_SET_TARGET}</span></span>
+              <span class="text-slate-400">${label}${cmp ? ' ・ ' + cmp : ''}</span>
+            </div>
+            <div class="h-2.5 rounded-full bg-slate-800 overflow-hidden mt-1"><div class="h-full ${color}" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join('');
+    }
+
     function renderAnalyticsTab() {
       const selectEl = document.getElementById('analytics-exercise-select');
       const liftingExercises = appState.exercises.filter(ex => !isCardioExercise(ex) && !ex.isTimeBased);
@@ -2772,6 +2828,7 @@
         { data: bodyDates.map(d => appState.bodyLogs[d].bodyFat > 0 ? appState.bodyLogs[d].bodyFat : null), color: '#fbbf24', type: 'line', dashed: true }
       ], bodyDates.map(d => d.slice(5).replace('-', '/')));
 
+      renderWeeklyPartVolume();
       renderHistoryDetailViewer();
     }
 
