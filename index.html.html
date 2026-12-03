@@ -323,6 +323,9 @@
         </div>
       </div>
 
+      <!-- 栄養準備カード -->
+      <div id="nutrition-plan-card" class="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-4 space-y-3"></div>
+
       <!-- ⑤ 本日の種目・スタジオカード一覧 -->
       <div id="today-exercises-container" class="space-y-3"></div>
 
@@ -940,7 +943,8 @@
           logs: parsed.logs || {},
           bodyLogs: parsed.bodyLogs || {},
           conditions: parsed.conditions || {},
-          dismissedGaps: parsed.dismissedGaps || {}
+          dismissedGaps: parsed.dismissedGaps || {},
+          partTargetsByWeek: parsed.partTargetsByWeek || {}
         };
         ['logs', 'bodyLogs', 'conditions'].forEach(k => {
           Object.keys(appState[k]).forEach(d => {
@@ -1095,8 +1099,11 @@
         baseWeight = lastTop.weight;
         baseReps = lastTop.reps;
         const allTargetMet = prevMainSets.every(s => s.reps >= exMaster.defaultReps);
-        if (allTargetMet && exMaster.increment > 0) {
-          baseWeight = +(baseWeight + exMaster.increment).toFixed(2);
+        const rirs = prevMainSets.map(x => x.rir).filter(v => v !== undefined && v !== null);
+        const allLimit = rirs.length === prevMainSets.length && rirs.every(v => v === 0);
+        const allEasy = rirs.length === prevMainSets.length && rirs.every(v => v >= 3);
+        if (allTargetMet && exMaster.increment > 0 && !allLimit) {
+          baseWeight = +(baseWeight + exMaster.increment * (allEasy ? 2 : 1)).toFixed(2);
         }
       }
 
@@ -1135,9 +1142,7 @@
         exerciseId: exId,
         sets: [
           { isWarmup: true, weight: warmupWeight, reps: warmupReps, completed: false },
-          { isWarmup: false, weight: baseWeight, reps: baseReps, completed: false },
-          { isWarmup: false, weight: baseWeight, reps: baseReps, completed: false },
-          { isWarmup: false, weight: baseWeight, reps: baseReps, completed: false }
+          ...Array.from({ length: planMainSetsForExercise(exId, targetDateStr) ?? 3 }, () => ({ isWarmup: false, weight: baseWeight, reps: baseReps, completed: false }))
         ]
       };
     }
@@ -1211,7 +1216,8 @@
         logs: preservedLogs,
         bodyLogs: preservedBody,
         conditions: preservedCond,
-        dismissedGaps: preservedDismissed
+        dismissedGaps: preservedDismissed,
+        partTargetsByWeek: existingData?.partTargetsByWeek || {}
       };
 
       if (!preserveExistingHistory) {
@@ -1378,6 +1384,15 @@
       dayLog.durationMin = calcMinutesBetweenHHMM(dayLog.startTime, dayLog.endTime);
       dayLog.userMemo = memoText;
 
+      let targetMsg = '';
+      if (getDayOfWeekFromStr(finishedDateStr) === 0) {
+        const nextMonday = formatDateOffset(finishedDateStr, 1);
+        appState.partTargetsByWeek = appState.partTargetsByWeek || {};
+        delete appState.partTargetsByWeek[nextMonday];
+        const nt = getPartTargetsForWeek(nextMonday);
+        appState.partTargetsByWeek[nextMonday] = nt;
+        targetMsg = ' ／ 来週の目標セット：' + BODY_PARTS.map(b => `${b}${nt[b]}`).join(' ');
+      }
       const nextDateStr = formatDateOffset(finishedDateStr, 1);
       ensureLogExistsForDate(nextDateStr, false);
       saveAppState();
@@ -1391,7 +1406,7 @@
       renderTodayTab();
       renderPostWorkoutNutrition(true, finishedDateStr);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      showToast(`お疲れ様でした！${finishedDateStr} を即座に保存し、翌日（${nextDateStr}）へ切り替えました`);
+      showToast(`お疲れ様でした！${finishedDateStr} を即座に保存し、翌日（${nextDateStr}）へ切り替えました${targetMsg}`);
     }
 
     // =========================================================
@@ -1892,6 +1907,74 @@
     // =========================================================
     // TAB 1: 本日のトレ レンダリング
     // =========================================================
+    function renderNutritionPlanCard() {
+      const el = document.getElementById('nutrition-plan-card');
+      if (!el) return;
+      const dateStr = selectedDateStr;
+      const dow = getDayOfWeekFromStr(dateStr);
+      const exs = (appState.logs[dateStr] && appState.logs[dateStr].exercises) || [];
+      const isTrain = exs.length > 0;
+      const cardioCount = exs.filter(e => isCardioExercise(getExerciseById(e.exerciseId))).length;
+      const bdates = Object.keys(appState.bodyLogs).filter(d => d <= dateStr && appState.bodyLogs[d] && appState.bodyLogs[d].weight > 0).sort();
+      const W = bdates.length ? appState.bodyLogs[bdates[bdates.length - 1]].weight : 64;
+      const wNote = bdates.length ? `体重 ${W}kg（${bdates[bdates.length - 1].slice(5).replace('-', '/')} の記録）で計算` : '体重が未入力のため 64kg で計算（体重を入力すると自動で更新）';
+      const r5 = n => Math.round(n / 5) * 5;
+      const r10 = n => Math.round(n / 10) * 10;
+      const r05 = n => Math.max(0.5, Math.round(n * 2) / 2);
+      const pTotal = r5(W * 1.7);
+      const protein = [0.22, 0.26, 0.08, 0.22, 0.22].map(x => Math.min(30, Math.max(5, r5(pTotal * x))));
+      const cPerKg = isTrain ? (cardioCount >= 2 ? 4.5 : 4.0) : 3.0;
+      const cTotal = r5(W * cPerKg);
+      const carbs = [0.25, 0.25, 0.15, 0.15, 0.20].map(x => r5(cTotal * x));
+      const rice = c => `ご飯 ${r10(c / 0.37)}g`;
+      const udon = c => `うどん（ゆで）${r10(c / 0.208)}g`;
+      const potato = c => `さつまいも（蒸し）${r10(c / 0.29)}g`;
+      const bread = c => `食パン6枚切 ${r05(c / 26)}枚`;
+      const banana = c => `バナナ ${r05(c / 21)}本`;
+      const onigiri = c => `おにぎり ${r05(c / 38)}個`;
+      const slots = [
+        { name: '朝', tag: '', p: protein[0], c: carbs[0], pf: '卵2個（約12g）＋納豆1パック（約8g）＋無脂肪ヨーグルト', cf: `${rice(carbs[0])} または ${bread(carbs[0])}` },
+        { name: '昼', tag: '', p: protein[1], c: carbs[1], pf: '鶏むね肉・鮭・サバ水煮など手のひら1枚（約100g・たんぱく質22〜25g）＋豆腐', cf: `${rice(carbs[1])} / ${udon(carbs[1])} / ${potato(carbs[1])} のどれか` },
+        { name: isTrain ? 'トレ前の軽食（開始の60〜90分前）' : '間食（任意）', tag: '', p: protein[2], c: carbs[2], pf: '無脂肪ヨーグルト1個（約5〜8g）／ゆで卵1個（約6g）／サラダチキンバー1本', cf: `${onigiri(carbs[2])} または ${banana(carbs[2])}（下のコンビニ例から選ぶ）` },
+        { name: isTrain ? '夜①：トレ終了後30分以内' : '夜の補食（任意）', tag: '', p: protein[3], c: carbs[3], pf: 'ホエイプロテイン1杯（約20〜25g）／サラダチキン1個（約25g）', cf: `${onigiri(carbs[3])} または ${banana(carbs[3])}＋水500ml` },
+        { name: '夜②：夕食', tag: '', p: protein[4], c: carbs[4], pf: '焼き魚・鶏むね・豆腐など（約25g）。揚げ物は避ける', cf: `${rice(carbs[4])} / もち麦ご飯 ${r10(carbs[4] / 0.35)}g / ${potato(carbs[4])}` }
+      ];
+      const dLabel = `${dateStr.slice(5).replace('-', '/')}（${WEEKDAY_LABELS[dow]}）`;
+      el.innerHTML = `
+        <div>
+          <h3 class="text-sm font-extrabold text-white">🍚 ${dLabel}の栄養（${isTrain ? (cardioCount >= 2 ? 'トレ日・スタジオ多め' : 'トレ日') : '休養日'}）</h3>
+          <p class="text-[11px] text-slate-400">前日の夜か当日の朝に準備 ／ ${wNote}</p>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-950 rounded-xl p-2"><div class="text-[10px] text-slate-400 font-bold">たんぱく質 合計</div><div class="text-base font-black text-emerald-400">${protein.reduce((a, b) => a + b, 0)}g</div></div>
+          <div class="bg-slate-950 rounded-xl p-2"><div class="text-[10px] text-slate-400 font-bold">糖質 合計</div><div class="text-base font-black text-amber-300">${carbs.reduce((a, b) => a + b, 0)}g</div></div>
+          <div class="bg-slate-950 rounded-xl p-2"><div class="text-[10px] text-slate-400 font-bold">水分</div><div class="text-base font-black text-cyan-300">2L〜</div></div>
+        </div>
+        <div class="space-y-2">
+          ${slots.map(sl => `
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-black text-white">${sl.name}</span>
+                <span class="text-[11px] font-mono font-extrabold"><span class="text-emerald-400">P ${sl.p}g</span> <span class="text-amber-300">C ${sl.c}g</span></span>
+              </div>
+              <p class="text-[11px] text-slate-300 leading-relaxed"><b class="text-emerald-300">たんぱく質：</b>${sl.pf}</p>
+              <p class="text-[11px] text-slate-300 leading-relaxed"><b class="text-amber-300">糖質：</b>${sl.cf}</p>
+            </div>`).join('')}
+        </div>
+        <details class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <summary class="text-xs font-black text-white cursor-pointer">🏪 トレ前にコンビニで買える軽食（脂質が少ないもの）</summary>
+          <ul class="mt-2 space-y-1 text-[11px] text-slate-300 list-disc pl-4 leading-relaxed">
+            <li>おにぎり（鮭・昆布・梅・おかか）1個：糖質 約38g</li>
+            <li>バナナ1本：糖質 約21g（消化が軽く、開始30〜60分前でも可）</li>
+            <li>もち・大福・みたらし団子・どら焼き：糖質 約30〜40g（あんこ系は脂質が少なめ）</li>
+            <li>エネルギー系ゼリー飲料1個：糖質 約35〜40g（商品で異なるので表示を確認）</li>
+            <li>たんぱく質の足し：無脂肪ヨーグルト／ゆで卵／サラダチキンバー</li>
+            <li>避けるもの：揚げ物・菓子パン・チョコ・スナック（脂質が多く、胃が重くなる）</li>
+          </ul>
+        </details>
+        <p class="text-[10px] text-slate-500 leading-relaxed">目安の計算：たんぱく質は体重×約1.7g、糖質は体重×約${cPerKg}g。1回のたんぱく質は30g以内に収めています。食品の数値は「約」で、商品で変わります。持病や健診結果に合わせた量は、医師・管理栄養士に確認してください。</p>`;
+    }
+
     function renderTodayTab() {
       ensureLogExistsForDate(selectedDateStr, false);
       const dayLog = appState.logs[selectedDateStr];
@@ -1904,6 +1987,7 @@
       updateSessionTimeBarUI();
       updateBodyAndConditionUI();
       renderPostWorkoutNutrition(Boolean(dayLog.endTime || lastFinishedDateStr));
+      renderNutritionPlanCard();
 
       const gaps = analyzeWeeklyGaps(selectedDateStr);
       const gapBanner = document.getElementById('today-weekly-gap-banner');
@@ -2051,10 +2135,12 @@
                 <span class="text-[11px] font-extrabold text-slate-400 shrink-0">${exMaster.isTimeBased ? '秒' : '回'}</span>
               </div>
 
+              ${s.isWarmup ? `
               <button type="button" onclick="toggleSetComplete(${exIdx}, ${sIdx})"
                 class="w-12 h-[48px] shrink-0 rounded-xl font-black text-base flex items-center justify-center transition active:scale-95 ${s.completed ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20' : 'bg-slate-800 text-slate-300 border border-slate-700'}">
                 ${s.completed ? '✓' : '○'}
               </button>
+              ` : rirGridHtml(exIdx, sIdx, s)}
             </div>
           `;
         }).join('');
@@ -2073,6 +2159,7 @@
               <div class="flex items-center gap-1 shrink-0">${moveBtnsHtml('today', exIdx, dayLog.exercises.length)}<button type="button" onclick="removeExerciseFromToday(${exIdx})" class="text-slate-500 hover:text-rose-400 p-1.5 text-xs font-bold shrink-0">削除</button></div>
             </div>
 
+            <p class="text-[10px] text-slate-500 leading-snug">本番セット右の <b>0・1・2・3+</b> ＝「あと何回できたか」。押すとセット完了になります（もう一度押すと取り消し）</p>
             <div class="space-y-2">
               ${setsHtml}
             </div>
@@ -2203,6 +2290,24 @@
       showToast(`インターバルを ${Math.floor(total / 60)}分${total % 60}秒 にしました`);
     };
 
+    window.setSetRir = function(exIdx, sIdx, val) {
+      const s = appState.logs[selectedDateStr].exercises[exIdx].sets[sIdx];
+      if (s.completed && s.rir === val) {
+        s.completed = false;
+        delete s.rir;
+      } else {
+        const wasCompleted = s.completed;
+        s.completed = true;
+        s.rir = val;
+        if (!wasCompleted) {
+          recordAutoStartTimeIfNeeded();
+          startIntervalTimer(getIntervalSec(getExerciseById(appState.logs[selectedDateStr].exercises[exIdx].exerciseId), s.isWarmup));
+        }
+      }
+      saveAppState();
+      renderTodayTab();
+    };
+
     window.toggleSetComplete = function(exIdx, sIdx) {
       const s = appState.logs[selectedDateStr].exercises[exIdx].sets[sIdx];
       s.completed = !s.completed;
@@ -2240,6 +2345,18 @@
     // =========================================================
     // TAB 2: 週間プラン & 漸進性過負荷レンダリング
     // =========================================================
+    function rirGridHtml(exIdx, sIdx, s) {
+      const labels = ['0', '1', '2', '3+'];
+      const noRir = s.completed && (s.rir === undefined || s.rir === null);
+      return `<div class="w-[66px] h-[48px] shrink-0 grid grid-cols-2 gap-0.5 rounded-xl ${noRir ? 'ring-1 ring-emerald-500/50' : ''}">` +
+        [0, 1, 2, 3].map(v => {
+          const sel = s.completed && s.rir === v;
+          const cls = sel ? 'bg-emerald-500 text-slate-950'
+            : (s.completed ? 'bg-slate-800 text-slate-500 border border-slate-700' : 'bg-slate-800 text-slate-200 border border-slate-700');
+          return `<button type="button" onclick="setSetRir(${exIdx}, ${sIdx}, ${v})" aria-label="あと${labels[v]}回できた" class="rounded-lg text-[11px] font-black flex items-center justify-center active:scale-95 ${cls}">${labels[v]}</button>`;
+        }).join('') + `</div>`;
+    }
+
     function moveBtnsHtml(kind, idx, len) {
       const fn = kind === 'plan' ? 'movePlanExercise' : 'moveTodayExercise';
       const base = 'w-8 h-8 rounded-lg bg-slate-800 text-slate-300 text-xs font-black flex items-center justify-center active:scale-95';
@@ -2702,7 +2819,7 @@
             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold ${s.completed ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-slate-900 text-slate-400 border border-slate-800'}">
               <span>${tag}:</span>
               <strong class="text-white">${valText}</strong>
-              ${s.completed ? '✓' : ''}
+              ${s.completed ? ((s.rir !== undefined && s.rir !== null) ? `✓残${s.rir === 3 ? '3+' : s.rir}` : '✓') : ''}
             </span>
           `;
         }).join('');
@@ -2734,23 +2851,100 @@
       renderHistoryDetailViewer();
     };
 
-    const WEEKLY_SET_TARGET = 20;
     const BODY_PARTS = ['胸', '背中', '脚', '肩', '腕', '体幹'];
+    const DEFAULT_PART_TARGETS = { '胸': 20, '背中': 18, '脚': 16, '肩': 12, '腕': 12, '体幹': 8 };
+    const PART_TARGET_RANGE = { '胸': [12, 20], '背中': [12, 20], '脚': [10, 18], '肩': [8, 14], '腕': [8, 14], '体幹': [6, 10] };
+    const EFFECTIVE_RATIO = 0.65;
 
-    function countWeeklySetsByPart(weekDates) {
+    function getMondayStr(dateStr) { return getWeekRangeStrings(dateStr)[0]; }
+
+    function isEffectiveSet(st, exMaster, best) {
+      if (!st.completed || st.isWarmup) return false;
+      if (st.rir !== undefined && st.rir !== null) return st.rir <= 2;
+      const w = parseFloat(st.weight) || 0;
+      if (exMaster.isTimeBased || w <= 0 || !(best > 0)) return true;
+      return w >= best * EFFECTIVE_RATIO;
+    }
+
+    function countWeeklySetsByPart(weekDates, beforeDateStr) {
       const counts = {};
       BODY_PARTS.forEach(b => { counts[b] = 0; });
+      const bestCache = {};
       weekDates.forEach(d => {
-        if (!isOnOrAfterStart(d)) return;
+        if (!isOnOrAfterStart(d) || (beforeDateStr && d >= beforeDateStr)) return;
         const log = appState.logs[d];
         if (!log || !log.exercises) return;
         log.exercises.forEach(en => {
           const m = getExerciseById(en.exerciseId);
           if (isCardioExercise(m) || !(m.category in counts)) return;
-          counts[m.category] += (en.sets || []).filter(st => !st.isWarmup && st.completed).length;
+          if (!(en.exerciseId in bestCache)) bestCache[en.exerciseId] = getBest1RMForExercise(en.exerciseId);
+          counts[m.category] += (en.sets || []).filter(st => isEffectiveSet(st, m, bestCache[en.exerciseId])).length;
         });
       });
       return counts;
+    }
+
+    function getPartTargetsForWeek(mondayStr, depth = 0) {
+      appState.partTargetsByWeek = appState.partTargetsByWeek || {};
+      if (appState.partTargetsByWeek[mondayStr]) return appState.partTargetsByWeek[mondayStr];
+      const prevMonday = formatDateOffset(mondayStr, -7);
+      const prevWeek = getWeekRangeStrings(prevMonday);
+      let targets = {};
+      if (depth > 60 || !prevWeek.some(isOnOrAfterStart)) {
+        targets = Object.assign({}, DEFAULT_PART_TARGETS);
+      } else {
+        const prevT = getPartTargetsForWeek(prevMonday, depth + 1);
+        const done = countWeeklySetsByPart(prevWeek);
+        const tiredDays = prevWeek.filter(d => appState.conditions[d] === 'tired').length;
+        BODY_PARTS.forEach(part => {
+          const range = PART_TARGET_RANGE[part];
+          let t = prevT[part];
+          if (done[part] >= t * 0.9 && tiredDays < 3) t += 2;
+          else if (done[part] < t * 0.5) t -= 2;
+          targets[part] = Math.max(range[0], Math.min(range[1], t));
+        });
+      }
+      if (mondayStr <= getTodayDateString()) appState.partTargetsByWeek[mondayStr] = targets;
+      return targets;
+    }
+
+    function planMainSetsForExercise(exId, dateStr) {
+      const m = getExerciseById(exId);
+      if (isCardioExercise(m) || !BODY_PARTS.includes(m.category)) return null;
+      const part = m.category;
+      const isPartEx = id => { const x = getExerciseById(id); return x.category === part && !isCardioExercise(x); };
+      const todayPlan = appState.weeklyPlan[getDayOfWeekFromStr(dateStr)] || { exercises: [] };
+      const same = todayPlan.exercises.filter(isPartEx);
+      if (!same.includes(exId)) return null;
+      if (exId === 'ex_bench') return 6;
+      const week = getWeekRangeStrings(dateStr);
+      const target = getPartTargetsForWeek(week[0])[part];
+      const done = countWeeklySetsByPart(week, dateStr)[part];
+      const remaining = Math.max(0, target - done);
+      let sessions = week.filter(d => d >= dateStr && (appState.weeklyPlan[getDayOfWeekFromStr(d)] || { exercises: [] }).exercises.some(isPartEx)).length;
+      sessions = Math.max(1, sessions);
+      const partToday = Math.ceil(remaining / sessions);
+      const benchFixed = same.includes('ex_bench') ? 6 : 0;
+      const others = Math.max(1, same.filter(id => id !== 'ex_bench').length);
+      let per = Math.round((partToday - benchFixed) / others);
+      const cond = appState.conditions[dateStr] || 'normal';
+      if (cond === 'tired') per -= 1;
+      const yest = formatDateOffset(dateStr, -1);
+      if (isOnOrAfterStart(yest) && countWeeklySetsByPart([yest])[part] >= 12) per -= 1;
+      return Math.max(2, Math.min(5, per));
+    }
+
+    function rebuildUncompletedSets(dateStr) {
+      const log = appState.logs[dateStr];
+      if (!log || !log.exercises) return 0;
+      let n = 0;
+      log.exercises.forEach(en => {
+        if (isCardioExercise(getExerciseById(en.exerciseId))) return;
+        if ((en.sets || []).some(st => st.completed)) return;
+        en.sets = buildExerciseLogEntry(en.exerciseId, dateStr).sets;
+        n++;
+      });
+      return n;
     }
 
     function renderWeeklyPartVolume() {
@@ -2761,20 +2955,22 @@
       const lastWeek = getWeekRangeStrings(formatDateOffset(today, -7));
       const cur = countWeeklySetsByPart(thisWeek);
       const prev = countWeeklySetsByPart(lastWeek);
-      document.getElementById('weekly-part-sub').textContent = `今週 ${thisWeek[0].slice(5).replace('-', '/')}〜${thisWeek[6].slice(5).replace('-', '/')} ／ 本番セット（✓完了）／ 目標 週${WEEKLY_SET_TARGET}セット`;
+      const targets = getPartTargetsForWeek(thisWeek[0]);
+      document.getElementById('weekly-part-sub').textContent = `今週 ${thisWeek[0].slice(5).replace('-', '/')}〜${thisWeek[6].slice(5).replace('-', '/')} ／ 有効セット（あと0〜2回で終えたセット。入力のない記録は自己ベスト推定1RMの65%以上）／ 目標は毎週日曜のトレーニング終了時に、前週の実績から更新`;
       const lastWeekHasData = lastWeek.some(isOnOrAfterStart);
       listEl.innerHTML = BODY_PARTS.map(part => {
+        const T = targets[part];
         const n = cur[part];
-        const pct = Math.min(100, Math.round(n / WEEKLY_SET_TARGET * 100));
-        let color = 'bg-rose-400', label = `あと${WEEKLY_SET_TARGET - n}セット`;
-        if (n >= WEEKLY_SET_TARGET) { color = 'bg-emerald-400'; label = n === WEEKLY_SET_TARGET ? '達成' : `達成 (+${n - WEEKLY_SET_TARGET})`; }
-        else if (n >= WEEKLY_SET_TARGET * 0.5) { color = 'bg-amber-400'; }
+        const pct = Math.min(100, Math.round(n / T * 100));
+        let color = 'bg-rose-400', label = `あと${T - n}セット`;
+        if (n >= T) { color = 'bg-emerald-400'; label = n === T ? '達成' : `達成 (+${n - T})`; }
+        else if (n >= T * 0.5) { color = 'bg-amber-400'; }
         const diff = n - prev[part];
         const cmp = lastWeekHasData ? `先週 ${prev[part]}（${diff >= 0 ? '+' : ''}${diff}）` : '';
         return `
           <div>
             <div class="flex items-center justify-between text-xs font-bold">
-              <span class="text-white">${part} <span class="text-slate-300">${n}</span><span class="text-slate-500"> / ${WEEKLY_SET_TARGET}</span></span>
+              <span class="text-white">${part} <span class="text-slate-300">${n}</span><span class="text-slate-500"> / ${T}</span></span>
               <span class="text-slate-400">${label}${cmp ? ' ・ ' + cmp : ''}</span>
             </div>
             <div class="h-2.5 rounded-full bg-slate-800 overflow-hidden mt-1"><div class="h-full ${color}" style="width:${pct}%"></div></div>
@@ -3090,8 +3286,10 @@
         btn.addEventListener('click', () => {
           const cond = btn.dataset.condition;
           appState.conditions[selectedDateStr] = cond;
+          const rebuilt = rebuildUncompletedSets(selectedDateStr);
           saveAppState();
           updateBodyAndConditionUI();
+          if (rebuilt > 0) renderTodayTab();
           const msg = cond === 'great' ? 'コンディション：好調（攻める）を記録'
             : (cond === 'tired' ? 'コンディション：疲労・軽め（安全ディロード提案）' : 'コンディション：普通（通常）を記録');
           showToast(msg);
