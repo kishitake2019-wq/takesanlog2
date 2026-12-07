@@ -2572,7 +2572,20 @@
       return `${String(monday.getMonth() + 1).padStart(2, '0')}/${String(monday.getDate()).padStart(2, '0')}`;
     }
 
-    function aggregateAnalyticsData() {
+        function getBucketKeyFull(dateStr, period) {
+      if (period === 'day') return dateStr;
+      if (period === 'month') return dateStr.slice(0, 7);
+      if (period === 'year') return dateStr.slice(0, 4);
+      return getWeekRangeStrings(dateStr)[0];
+    }
+
+    function getBucketLabel(key, period) {
+      if (period === 'day') return key.slice(5);
+      if (period === 'week') return key.slice(5).replace('-', '/') + '週';
+      return key;
+    }
+
+function aggregateAnalyticsData() {
       const exId = selectedAnalyticsExerciseId;
       const exMaster = getExerciseById(exId);
       const partSpec = String(exId).startsWith('part:') ? String(exId).split(':') : null;
@@ -2584,9 +2597,9 @@
 
       const sortedDates = Object.keys(appState.logs).filter(isOnOrAfterStart).sort();
       sortedDates.forEach(dStr => {
-        const bKey = getBucketKey(dStr, analyticsPeriod);
+        const bKey = getBucketKeyFull(dStr, analyticsPeriod);
         if (!buckets[bKey]) {
-          buckets[bKey] = { label: bKey, max1RM: 0, volume: 0, cardioMinutes: 0, weightSum: 0, weightCnt: 0, lbmSum: 0, lbmCnt: 0, bfSum: 0, bfCnt: 0 };
+          buckets[bKey] = { label: getBucketLabel(bKey, analyticsPeriod), max1RM: 0, volume: 0, cardioMinutes: 0, weightSum: 0, weightCnt: 0, lbmSum: 0, lbmCnt: 0, bfSum: 0, bfCnt: 0 };
         }
         const dayLog = appState.logs[dStr];
         if (dayLog && dayLog.exercises) {
@@ -2608,9 +2621,9 @@
       });
 
       Object.keys(appState.bodyLogs).sort().forEach(dStr => {
-        const bKey = getBucketKey(dStr, analyticsPeriod);
+        const bKey = getBucketKeyFull(dStr, analyticsPeriod);
         if (!buckets[bKey]) {
-          buckets[bKey] = { label: bKey, max1RM: 0, volume: 0, cardioMinutes: 0, weightSum: 0, weightCnt: 0, lbmSum: 0, lbmCnt: 0, bfSum: 0, bfCnt: 0 };
+          buckets[bKey] = { label: getBucketLabel(bKey, analyticsPeriod), max1RM: 0, volume: 0, cardioMinutes: 0, weightSum: 0, weightCnt: 0, lbmSum: 0, lbmCnt: 0, bfSum: 0, bfCnt: 0 };
         }
         const b = appState.bodyLogs[dStr];
         if (b.weight > 0) {
