@@ -463,6 +463,11 @@
           <h3 class="text-sm font-extrabold text-white">部位別 週間セット数</h3>
           <p id="weekly-part-sub" class="text-[11px] text-slate-400">本番セット（✓完了）の数 / 目標 週20セット</p>
         </div>
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" id="part-week-prev" onclick="shiftPartWeek(-1)" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold active:scale-95">◀ 前週</button>
+          <span id="part-week-label" class="text-xs font-extrabold text-white"></span>
+          <button type="button" id="part-week-next" onclick="shiftPartWeek(1)" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold active:scale-95">翌週 ▶</button>
+        </div>
         <div id="weekly-part-list" class="space-y-2.5"></div>
       </div>
 
@@ -792,10 +797,10 @@
       { id: 'ex_face_pull', name: 'フェイスプル', category: '肩', isCardio: false, isTimeBased: false, defaultWeight: 15, defaultReps: 15, increment: 2.5, note: '三角筋後部・ローテーターカフ（猫背改善・肩関節保護）' },
 
       // 腕
-      { id: 'ex_barbell_curl', name: 'バーベルカール（EZバー）', category: '腕', isCardio: false, isTimeBased: false, defaultWeight: 22.5, defaultReps: 10, increment: 2.5, note: '上腕二頭筋の筋肥大（反動を使わず肘を体側で固定）' },
-      { id: 'ex_hammer_curl', name: 'ハンマーカール', category: '腕', isCardio: false, isTimeBased: false, defaultWeight: 10, defaultReps: 12, increment: 1, note: '上腕筋・腕橈骨筋を鍛え腕全体の太さと厚みを出す' },
-      { id: 'ex_triceps_ext', name: 'オーバーヘッドトライセプスエクステンション', category: '腕', isCardio: false, isTimeBased: false, defaultWeight: 14, defaultReps: 12, increment: 2, note: '上腕三頭筋長頭（二の腕の裏側）のストレッチ刺激' },
-      { id: 'ex_close_bench', name: 'ナローベンチプレス', category: '腕', isCardio: false, isTimeBased: false, defaultWeight: 45, defaultReps: 10, increment: 2.5, note: '上腕三頭筋・ベンチプレス後半の押し切り強化' },
+      { id: 'ex_barbell_curl', name: 'バーベルカール（EZバー・二頭）', sub: '二頭', category: '腕', isCardio: false, isTimeBased: false, defaultWeight: 22.5, defaultReps: 10, increment: 2.5, note: '上腕二頭筋の筋肥大（反動を使わず肘を体側で固定）' },
+      { id: 'ex_hammer_curl', name: 'ハンマーカール（二頭）', sub: '二頭', category: '腕', isCardio: false, isTimeBased: false, defaultWeight: 10, defaultReps: 12, increment: 1, note: '上腕筋・腕橈骨筋を鍛え腕全体の太さと厚みを出す' },
+      { id: 'ex_triceps_ext', name: 'オーバーヘッドトライセプスエクステンション（三頭）', sub: '三頭', category: '腕', isCardio: false, isTimeBased: false, defaultWeight: 14, defaultReps: 12, increment: 2, note: '上腕三頭筋長頭（二の腕の裏側）のストレッチ刺激' },
+      { id: 'ex_close_bench', name: 'ナローベンチプレス（三頭）', sub: '三頭', category: '腕', isCardio: false, isTimeBased: false, defaultWeight: 45, defaultReps: 10, increment: 2.5, note: '上腕三頭筋・ベンチプレス後半の押し切り強化' },
 
       // 体幹 (腰痛予防)
       { id: 'ex_hanging_leg_raise', name: 'ハンギングレッグレイズ / ニーレイズ', category: '体幹', isCardio: false, isTimeBased: false, defaultWeight: 0, defaultReps: 12, increment: 0, note: '腹直筋下部・腸腰筋（腰を丸める意識で下腹部を収縮）' },
@@ -803,14 +808,16 @@
       { id: 'ex_plank', name: 'プランク（ドローイン併用）', category: '体幹', isCardio: false, isTimeBased: true, defaultWeight: 0, defaultReps: 60, increment: 0, note: '体幹深層筋の持久力向上（腰が反らないようお尻を軽く締める）' }
     ];
 
+    const CURRENT_PLAN_REVISION = 1;
+    const ARM_SUBS = { 'ex_barbell_curl': ['バーベルカール（EZバー・二頭）', '二頭'], 'ex_hammer_curl': ['ハンマーカール（二頭）', '二頭'], 'ex_triceps_ext': ['オーバーヘッドトライセプスエクステンション（三頭）', '三頭'], 'ex_close_bench': ['ナローベンチプレス（三頭）', '三頭'] };
     const DEFAULT_WEEKLY_PLAN = {
-      1: { focus: '胸・三頭・体幹（ベンチ重点日）', exercises: ['ex_bench', 'ex_inc_db_press', 'ex_cable_fly', 'ex_close_bench', 'ex_bird_dog'] },
-      2: { focus: '背中・二頭・体幹（腰保護ロウ）', exercises: ['ex_lat_pulldown', 'ex_chest_row', 'ex_seated_row', 'ex_barbell_curl', 'ex_plank'] },
-      3: { focus: 'ジム休館日：アクティブレスト＆自宅ダンベル', exercises: ['ex_yoga', 'ex_db_rdl', 'ex_db_floor_press', 'ex_side_raise', 'ex_bird_dog', 'ex_plank'] },
-      4: { focus: '脚・ハム・体幹（腰椎低負荷）', exercises: ['ex_leg_press', 'ex_bulgarian_squat', 'ex_leg_curl', 'ex_hanging_leg_raise', 'ex_bird_dog'] },
-      5: { focus: '肩・胸上部・体幹（ベンチ補助）', exercises: ['ex_db_shoulder_press', 'ex_side_raise', 'ex_face_pull', 'ex_inc_db_press', 'ex_plank'] },
-      6: { focus: 'スタジオ3本＋腕トレ・腹筋＆腰痛対策', exercises: ['ex_bodycombat', 'ex_ubound', 'ex_ritmos', 'ex_barbell_curl', 'ex_hammer_curl', 'ex_triceps_ext', 'ex_hanging_leg_raise', 'ex_bird_dog', 'ex_plank'] },
-      0: { focus: 'スタジオ3本集中デー（心肺・柔軟性・燃焼）', exercises: ['ex_topride', 'ex_bodybalance', 'ex_bodycombat'] }
+      1: { focus: '胸・背中・三頭（ベンチ重点日）', exercises: ['ex_bench', 'ex_inc_db_press', 'ex_cable_fly', 'ex_chest_row', 'ex_seated_row', 'ex_triceps_ext'] },
+      2: { focus: '脚・肩・二頭・体幹', exercises: ['ex_leg_press', 'ex_bulgarian_squat', 'ex_leg_curl', 'ex_db_shoulder_press', 'ex_side_raise', 'ex_face_pull', 'ex_barbell_curl', 'ex_hammer_curl', 'ex_bird_dog', 'ex_plank'] },
+      3: { focus: 'ジム休館日：完全休養＋ヨガ・ストレッチ', exercises: ['ex_yoga'] },
+      4: { focus: '胸・背中・三頭（ボリューム日・関節にやさしい種目）', exercises: ['ex_inc_db_press', 'ex_cable_fly', 'ex_lat_pulldown', 'ex_seated_row', 'ex_triceps_ext'] },
+      5: { focus: '脚・肩・二頭・体幹', exercises: ['ex_leg_press', 'ex_bulgarian_squat', 'ex_leg_curl', 'ex_side_raise', 'ex_face_pull', 'ex_barbell_curl', 'ex_hammer_curl', 'ex_hanging_leg_raise', 'ex_bird_dog'] },
+      6: { focus: 'スタジオ3本＋不足セットの自動補充', exercises: ['ex_bodycombat', 'ex_ubound', 'ex_ritmos'] },
+      0: { focus: 'スタジオ3本＋不足セットの自動補充', exercises: ['ex_topride', 'ex_bodybalance', 'ex_bodycombat'] }
     };
 
     const WEEKLY_ESSENTIAL_TARGETS = [
@@ -944,8 +951,10 @@
           bodyLogs: parsed.bodyLogs || {},
           conditions: parsed.conditions || {},
           dismissedGaps: parsed.dismissedGaps || {},
-          partTargetsByWeek: parsed.partTargetsByWeek || {}
+          partTargetsByWeek: parsed.partTargetsByWeek || {},
+          planRevision: parsed.planRevision || 0
         };
+        applyPlanRevision();
         ['logs', 'bodyLogs', 'conditions'].forEach(k => {
           Object.keys(appState[k]).forEach(d => {
             const lg = appState[k][d];
@@ -958,6 +967,20 @@
         console.error('Failed to load state:', e);
         seedRealisticSampleData(false, null);
       }
+    }
+
+    function applyPlanRevision() {
+      if ((appState.planRevision || 0) >= CURRENT_PLAN_REVISION) return;
+      appState.weeklyPlan = JSON.parse(JSON.stringify(DEFAULT_WEEKLY_PLAN));
+      appState.exercises.forEach(ex => {
+        if (ARM_SUBS[ex.id]) { ex.name = ARM_SUBS[ex.id][0]; ex.sub = ARM_SUBS[ex.id][1]; }
+      });
+      const today = getTodayDateString();
+      Object.keys(appState.logs).forEach(d => {
+        const lg = appState.logs[d];
+        if (d >= today && lg && !(lg.exercises || []).some(en => (en.sets || []).some(st => st.completed)) && !lg.endTime) delete appState.logs[d];
+      });
+      appState.planRevision = CURRENT_PLAN_REVISION;
     }
 
     function saveAppState() {
@@ -1172,6 +1195,33 @@
       return null;
     }
 
+    function getWeekendMakeupEntries(dateStr) {
+      const dow = getDayOfWeekFromStr(dateStr);
+      if (dow !== 6 && dow !== 0) return [];
+      const week = getWeekRangeStrings(dateStr);
+      const target = getPartTargetsForWeek(week[0]);
+      const done = countWeeklySetsByPart(week, dateStr);
+      const yesterday = countWeeklySetsByPart([formatDateOffset(dateStr, -1)]);
+      const out = [];
+      BODY_PARTS.forEach(part => {
+        const remaining = target[part] - done[part];
+        if (remaining < 2) return;
+        if (dow === 6 && yesterday[part] > 0) return;
+        const daysLeft = dow === 6 ? 2 : 1;
+        const todaySets = Math.min(10, Math.ceil(remaining / daysLeft));
+        const cands = [];
+        [1, 2, 4, 5].forEach(d => ((appState.weeklyPlan[d] || { exercises: [] }).exercises).forEach(id => {
+          const m = getExerciseById(id);
+          if (m.category === part && !isCardioExercise(m) && !m.isTimeBased && id !== 'ex_bench' && !cands.includes(id)) cands.push(id);
+        }));
+        const pick = cands.slice(0, 2);
+        if (!pick.length) return;
+        const per = Math.max(2, Math.min(5, Math.ceil(todaySets / pick.length)));
+        pick.forEach(id => out.push({ exerciseId: id, sets: per }));
+      });
+      return out;
+    }
+
     function ensureLogExistsForDate(dateStr, forceFromPlan = false) {
       if (!appState.logs[dateStr] || forceFromPlan) {
         const dow = getDayOfWeekFromStr(dateStr);
@@ -1188,6 +1238,14 @@
           userMemo: forceFromPlan ? '' : prevMemo,
           exercises: plan.exercises.map(exId => buildExerciseLogEntry(exId, dateStr))
         };
+        getWeekendMakeupEntries(dateStr).forEach(mu => {
+          const e = buildExerciseLogEntry(mu.exerciseId, dateStr);
+          const warm = (e.sets || []).find(x => x.isWarmup);
+          const main = (e.sets || []).find(x => !x.isWarmup);
+          if (!main) return;
+          e.sets = (warm ? [warm] : []).concat(Array.from({ length: mu.sets }, () => Object.assign({}, main)));
+          appState.logs[dateStr].exercises.push(e);
+        });
       }
     }
 
@@ -1217,7 +1275,8 @@
         bodyLogs: preservedBody,
         conditions: preservedCond,
         dismissedGaps: preservedDismissed,
-        partTargetsByWeek: existingData?.partTargetsByWeek || {}
+        partTargetsByWeek: existingData?.partTargetsByWeek || {},
+        planRevision: CURRENT_PLAN_REVISION
       };
 
       if (!preserveExistingHistory) {
@@ -2878,7 +2937,9 @@
           const m = getExerciseById(en.exerciseId);
           if (isCardioExercise(m) || !(m.category in counts)) return;
           if (!(en.exerciseId in bestCache)) bestCache[en.exerciseId] = getBest1RMForExercise(en.exerciseId);
-          counts[m.category] += (en.sets || []).filter(st => isEffectiveSet(st, m, bestCache[en.exerciseId])).length;
+          const n = (en.sets || []).filter(st => isEffectiveSet(st, m, bestCache[en.exerciseId])).length;
+          counts[m.category] += n;
+          if (m.sub) counts[m.category + ':' + m.sub] = (counts[m.category + ':' + m.sub] || 0) + n;
         });
       });
       return counts;
@@ -2926,7 +2987,7 @@
       const partToday = Math.ceil(remaining / sessions);
       const benchFixed = same.includes('ex_bench') ? 6 : 0;
       const others = Math.max(1, same.filter(id => id !== 'ex_bench').length);
-      let per = Math.round((partToday - benchFixed) / others);
+      let per = Math.ceil((partToday - benchFixed) / others);
       const cond = appState.conditions[dateStr] || 'normal';
       if (cond === 'tired') per -= 1;
       const yest = formatDateOffset(dateStr, -1);
@@ -2947,16 +3008,29 @@
       return n;
     }
 
+    let partWeekOffset = 0;
+    window.shiftPartWeek = function(dir) {
+      const next = Math.min(0, partWeekOffset + dir);
+      const monday = getMondayStr(formatDateOffset(getTodayDateString(), next * 7));
+      if (monday < getMondayStr(DATA_START_DATE)) return;
+      partWeekOffset = next;
+      renderWeeklyPartVolume();
+    };
+
     function renderWeeklyPartVolume() {
       const listEl = document.getElementById('weekly-part-list');
       if (!listEl) return;
-      const today = getTodayDateString();
+      const today = formatDateOffset(getTodayDateString(), partWeekOffset * 7);
       const thisWeek = getWeekRangeStrings(today);
       const lastWeek = getWeekRangeStrings(formatDateOffset(today, -7));
       const cur = countWeeklySetsByPart(thisWeek);
+      const atStart = thisWeek[0] <= getMondayStr(DATA_START_DATE);
+      document.getElementById('part-week-label').textContent = (partWeekOffset === 0 ? '今週 ' : '') + `${thisWeek[0].slice(5).replace('-', '/')}〜${thisWeek[6].slice(5).replace('-', '/')}`;
+      document.getElementById('part-week-prev').classList.toggle('opacity-30', atStart);
+      document.getElementById('part-week-next').classList.toggle('opacity-30', partWeekOffset === 0);
       const prev = countWeeklySetsByPart(lastWeek);
       const targets = getPartTargetsForWeek(thisWeek[0]);
-      document.getElementById('weekly-part-sub').textContent = `今週 ${thisWeek[0].slice(5).replace('-', '/')}〜${thisWeek[6].slice(5).replace('-', '/')} ／ 有効セット（あと0〜2回で終えたセット。入力のない記録は自己ベスト推定1RMの65%以上）／ 目標は毎週日曜のトレーニング終了時に、前週の実績から更新`;
+      document.getElementById('weekly-part-sub').textContent = `有効セット（あと0〜2回で終えたセット。入力のない記録は自己ベスト推定1RMの65%以上）／ 目標は毎週日曜のトレーニング終了時に、前週の実績から更新`;
       const lastWeekHasData = lastWeek.some(isOnOrAfterStart);
       listEl.innerHTML = BODY_PARTS.map(part => {
         const T = targets[part];
@@ -2970,7 +3044,7 @@
         return `
           <div>
             <div class="flex items-center justify-between text-xs font-bold">
-              <span class="text-white">${part} <span class="text-slate-300">${n}</span><span class="text-slate-500"> / ${T}</span></span>
+              <span class="text-white">${part} <span class="text-slate-300">${n}</span><span class="text-slate-500"> / ${T}</span>${part === '腕' ? `<span class="text-slate-400 font-medium"> （二頭 ${cur['腕:二頭'] || 0}・三頭 ${cur['腕:三頭'] || 0}）</span>` : ''}</span>
               <span class="text-slate-400">${label}${cmp ? ' ・ ' + cmp : ''}</span>
             </div>
             <div class="h-2.5 rounded-full bg-slate-800 overflow-hidden mt-1"><div class="h-full ${color}" style="width:${pct}%"></div></div>
