@@ -470,6 +470,7 @@
           <button type="button" id="part-week-next" onclick="shiftPartWeek(1)" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold active:scale-95">翌週 ▶</button>
         </div>
         <div id="weekly-part-list" class="space-y-2.5"></div>
+        <div id="weekly-part-eval" class="space-y-2 pt-1"></div>
       </div>
 
       <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-2">
@@ -787,6 +788,7 @@
       { id: 'ex_chest_row', name: 'チェストサポートロウ', category: '背中', isCardio: false, isTimeBased: false, defaultWeight: 35, defaultReps: 10, increment: 2.5, note: 'ベンチに胸を預けるため腰椎への剪断ストレスゼロ' },
 
       // 脚
+      { id: 'ex_calf_press', name: 'カーフプレス（レッグプレス機）', category: '脚', sub: 'ふくらはぎ', isCardio: false, isTimeBased: false, defaultWeight: 60, defaultReps: 15, increment: 5, note: 'ふくらはぎ。レッグプレス後に同じマシンでつま先だけで踏む（可動域を大きく・反動なし）' },
       { id: 'ex_leg_press', name: 'レッグプレス', category: '脚', isCardio: false, isTimeBased: false, defaultWeight: 100, defaultReps: 10, increment: 5, note: '大腿四頭筋・大臀筋（腰がシートから浮かない可動域で実施）' },
       { id: 'ex_bulgarian_squat', name: 'ブルガリアンスクワット', category: '脚', isCardio: false, isTimeBased: false, defaultWeight: 14, defaultReps: 10, increment: 2, note: '片脚ずつ行うため高重量バーベルより腰椎負担が大幅に少ない' },
       { id: 'ex_leg_curl', name: 'シーテッドレッグカール', category: '脚', isCardio: false, isTimeBased: false, defaultWeight: 35, defaultReps: 12, increment: 2.5, note: 'ハムストリングス強化（骨盤後傾を防ぎ腰痛予防に貢献）' },
@@ -809,14 +811,25 @@
       { id: 'ex_plank', name: 'プランク（ドローイン併用）', category: '体幹', isCardio: false, isTimeBased: true, defaultWeight: 0, defaultReps: 60, increment: 0, note: '体幹深層筋の持久力向上（腰が反らないようお尻を軽く締める）' }
     ];
 
-    const CURRENT_PLAN_REVISION = 1;
+    const CURRENT_PLAN_REVISION = 2;
+    function ensureCalfWithLegPress(list) {
+      const out = list.slice();
+      const i = out.indexOf('ex_leg_press');
+      if (i >= 0 && !out.includes('ex_calf_press')) out.splice(i + 1, 0, 'ex_calf_press');
+      return out;
+    }
+    function ensureCalfInLog(dayLog) {
+      if (!dayLog || !dayLog.exercises) return;
+      const ids = dayLog.exercises.map(e => e.exerciseId);
+      if (ids.includes('ex_leg_press') && !ids.includes('ex_calf_press')) dayLog.exercises.splice(ids.indexOf('ex_leg_press') + 1, 0, buildExerciseLogEntry('ex_calf_press', dayLog.date || selectedDateStr));
+    }
     const ARM_SUBS = { 'ex_barbell_curl': ['バーベルカール（EZバー・二頭）', '二頭'], 'ex_hammer_curl': ['ハンマーカール（二頭）', '二頭'], 'ex_triceps_ext': ['オーバーヘッドトライセプスエクステンション（三頭）', '三頭'], 'ex_close_bench': ['ナローベンチプレス（三頭）', '三頭'] };
     const DEFAULT_WEEKLY_PLAN = {
       1: { focus: '胸・背中・三頭（ベンチ重点日）', exercises: ['ex_bench', 'ex_inc_db_press', 'ex_cable_fly', 'ex_chest_row', 'ex_seated_row', 'ex_triceps_ext'] },
-      2: { focus: '脚・肩・二頭・体幹', exercises: ['ex_leg_press', 'ex_bulgarian_squat', 'ex_leg_curl', 'ex_db_shoulder_press', 'ex_side_raise', 'ex_face_pull', 'ex_barbell_curl', 'ex_hammer_curl', 'ex_bird_dog', 'ex_plank'] },
+      2: { focus: '脚・肩・二頭・体幹', exercises: ['ex_leg_press', 'ex_calf_press', 'ex_bulgarian_squat', 'ex_leg_curl', 'ex_db_shoulder_press', 'ex_side_raise', 'ex_face_pull', 'ex_barbell_curl', 'ex_hammer_curl', 'ex_bird_dog', 'ex_plank'] },
       3: { focus: 'ジム休館日：完全休養＋ヨガ・ストレッチ', exercises: ['ex_yoga'] },
       4: { focus: '胸・背中・三頭（ボリューム日・関節にやさしい種目）', exercises: ['ex_inc_db_press', 'ex_cable_fly', 'ex_lat_pulldown', 'ex_seated_row', 'ex_triceps_ext'] },
-      5: { focus: '脚・肩・二頭・体幹', exercises: ['ex_leg_press', 'ex_bulgarian_squat', 'ex_leg_curl', 'ex_side_raise', 'ex_face_pull', 'ex_barbell_curl', 'ex_hammer_curl', 'ex_hanging_leg_raise', 'ex_bird_dog'] },
+      5: { focus: '脚・肩・二頭・体幹', exercises: ['ex_leg_press', 'ex_calf_press', 'ex_bulgarian_squat', 'ex_leg_curl', 'ex_side_raise', 'ex_face_pull', 'ex_barbell_curl', 'ex_hammer_curl', 'ex_hanging_leg_raise', 'ex_bird_dog'] },
       6: { focus: 'スタジオ3本＋不足セットの自動補充', exercises: ['ex_bodycombat', 'ex_ubound', 'ex_ritmos'] },
       0: { focus: 'スタジオ3本＋不足セットの自動補充', exercises: ['ex_topride', 'ex_bodybalance', 'ex_bodycombat'] }
     };
@@ -971,7 +984,15 @@
     }
 
     function applyPlanRevision() {
+      if (!appState.exercises.some(e => e.id === 'ex_calf_press')) appState.exercises.push(JSON.parse(JSON.stringify(DEFAULT_EXERCISES.find(e => e.id === 'ex_calf_press'))));
       if ((appState.planRevision || 0) >= CURRENT_PLAN_REVISION) return;
+      if ((appState.planRevision || 0) >= 1) {
+        Object.keys(appState.weeklyPlan).forEach(d => { appState.weeklyPlan[d].exercises = ensureCalfWithLegPress(appState.weeklyPlan[d].exercises); });
+        const today0 = getTodayDateString();
+        Object.keys(appState.logs).forEach(d => { if (d >= today0) { appState.logs[d].date = appState.logs[d].date || d; ensureCalfInLog(appState.logs[d]); } });
+        appState.planRevision = CURRENT_PLAN_REVISION;
+        return;
+      }
       appState.weeklyPlan = JSON.parse(JSON.stringify(DEFAULT_WEEKLY_PLAN));
       appState.exercises.forEach(ex => {
         if (ARM_SUBS[ex.id]) { ex.name = ARM_SUBS[ex.id][0]; ex.sub = ARM_SUBS[ex.id][1]; }
@@ -1100,6 +1121,25 @@
       return Boolean(exMaster && (exMaster.isCardio || exMaster.category === 'cardio'));
     }
 
+    function computeBenchProgression(beforeDateStr) {
+      const prev = getLastCompletedMainSets('ex_bench', beforeDateStr);
+      if (!prev || !prev.length) return { topW: 62.5, reps: 6 };
+      const topW0 = Math.max(...prev.map(x => x.weight));
+      const tops = prev.filter(x => x.weight === topW0);
+      const minReps = Math.min(...tops.map(x => x.reps));
+      const rirs = tops.map(x => x.rir).filter(v => v !== undefined && v !== null);
+      const minRir = rirs.length ? Math.min(...rirs) : 1;
+      let topW = topW0, reps = Math.max(6, Math.min(8, minReps));
+      if (minReps <= 4) { topW = Math.max(20, topW0 - 2.5); reps = 6; }
+      else if (minRir === 0) { reps = Math.max(6, Math.min(8, minReps)); }
+      else if (minReps >= 8) { topW = topW0 + 2.5; reps = 6; }
+      else if (minReps >= 6) { reps = Math.min(8, minReps + 1); }
+      else { reps = 6; }
+      const best = getBest1RMForExercise('ex_bench');
+      if (best > 0) { const cap = Math.floor(best * 0.86 / 2.5) * 2.5 + 2.5; if (topW > cap) topW = cap; }
+      return { topW, reps };
+    }
+
     function buildExerciseLogEntry(exId, targetDateStr = selectedDateStr) {
       const exMaster = getExerciseById(exId);
 
@@ -1121,13 +1161,14 @@
       if (prevMainSets && prevMainSets.length > 0) {
         const lastTop = prevMainSets.reduce((max, s) => (s.weight > max.weight ? s : max), prevMainSets[0]);
         baseWeight = lastTop.weight;
-        baseReps = lastTop.reps;
+        baseReps = Math.min(Math.max(lastTop.reps, exMaster.defaultReps), exMaster.defaultReps + 2);
         const allTargetMet = prevMainSets.every(s => s.reps >= exMaster.defaultReps);
         const rirs = prevMainSets.map(x => x.rir).filter(v => v !== undefined && v !== null);
         const allLimit = rirs.length === prevMainSets.length && rirs.every(v => v === 0);
         const allEasy = rirs.length === prevMainSets.length && rirs.every(v => v >= 3);
         if (allTargetMet && exMaster.increment > 0 && !allLimit) {
           baseWeight = +(baseWeight + exMaster.increment * (allEasy ? 2 : 1)).toFixed(2);
+          baseReps = exMaster.defaultReps;
         }
       }
 
@@ -1137,7 +1178,9 @@
       }
 
       if (exId === 'ex_bench') {
-        const topW = baseWeight > 0 ? baseWeight : 62.5;
+        const bp = computeBenchProgression(targetDateStr);
+        const topW = cond === 'tired' ? Math.max(20, +(Math.round(bp.topW * 0.9 / 2.5) * 2.5).toFixed(2)) : bp.topW;
+        const tr = cond === 'tired' ? 6 : bp.reps;
         const warmup1W = Math.max(20, +(Math.round((topW * 0.6) / 2.5) * 2.5).toFixed(2));
         const warmup2W = Math.max(20, +(Math.round((topW * 0.85) / 2.5) * 2.5).toFixed(2));
         const midW = Math.max(20, +(topW - 2.5).toFixed(2));
@@ -1149,12 +1192,12 @@
           sets: [
             { isWarmup: true, weight: warmup1W, reps: 10, completed: false },
             { isWarmup: true, weight: warmup2W, reps: 4, completed: false },
-            { isWarmup: false, weight: topW, reps: 6, completed: false },
-            { isWarmup: false, weight: topW, reps: 6, completed: false },
-            { isWarmup: false, weight: midW, reps: 6, completed: false },
-            { isWarmup: false, weight: midW, reps: 6, completed: false },
-            { isWarmup: false, weight: drop1W, reps: 7, completed: false },
-            { isWarmup: false, weight: drop2W, reps: 8, completed: false }
+            { isWarmup: false, weight: topW, reps: tr, completed: false },
+            { isWarmup: false, weight: topW, reps: tr, completed: false },
+            { isWarmup: false, weight: midW, reps: tr, completed: false },
+            { isWarmup: false, weight: midW, reps: tr, completed: false },
+            { isWarmup: false, weight: drop1W, reps: Math.min(10, tr + 1), completed: false },
+            { isWarmup: false, weight: drop2W, reps: Math.min(10, tr + 2), completed: false }
           ]
         };
       }
@@ -1213,7 +1256,7 @@
         const cands = [];
         [1, 2, 4, 5].forEach(d => ((appState.weeklyPlan[d] || { exercises: [] }).exercises).forEach(id => {
           const m = getExerciseById(id);
-          if (m.category === part && !isCardioExercise(m) && !m.isTimeBased && id !== 'ex_bench' && !cands.includes(id)) cands.push(id);
+          if (m.category === part && m.sub !== 'ふくらはぎ' && !isCardioExercise(m) && !m.isTimeBased && id !== 'ex_bench' && !cands.includes(id)) cands.push(id);
         }));
         const pick = cands.slice(0, 2);
         if (!pick.length) return;
@@ -1237,7 +1280,7 @@
           endTime: forceFromPlan ? '' : prevEnd,
           durationMin: forceFromPlan ? null : prevDur,
           userMemo: forceFromPlan ? '' : prevMemo,
-          exercises: plan.exercises.map(exId => buildExerciseLogEntry(exId, dateStr))
+          exercises: ensureCalfWithLegPress(plan.exercises).map(exId => buildExerciseLogEntry(exId, dateStr))
         };
         getWeekendMakeupEntries(dateStr).forEach(mu => {
           const e = buildExerciseLogEntry(mu.exerciseId, dateStr);
@@ -1885,6 +1928,7 @@
           dayLog.exercises.push(buildExerciseLogEntry(exId, targetDateStr));
         }
       });
+      ensureCalfInLog(dayLog);
       saveAppState();
       selectedDateStr = targetDateStr;
       renderTodayTab();
@@ -1901,6 +1945,7 @@
           plan.exercises.push(exId);
         }
       });
+      plan.exercises = ensureCalfWithLegPress(plan.exercises);
       selectedPlanDay = targetDow;
       saveAppState();
       renderPlanTab();
@@ -1973,8 +2018,10 @@
       const dateStr = selectedDateStr;
       const dow = getDayOfWeekFromStr(dateStr);
       const exs = (appState.logs[dateStr] && appState.logs[dateStr].exercises) || [];
-      const isTrain = exs.length > 0;
-      const cardioCount = exs.filter(e => isCardioExercise(getExerciseById(e.exerciseId))).length;
+      const strengthN = exs.filter(e => !isCardioExercise(getExerciseById(e.exerciseId))).length;
+      const cardioCount = exs.filter(e => isCardioExercise(getExerciseById(e.exerciseId)) && e.exerciseId !== 'ex_yoga').length;
+      const dayType = strengthN > 0 ? 'strength' : (cardioCount > 0 ? 'cardio' : 'rest');
+      const isTrain = dayType !== 'rest';
       const bdates = Object.keys(appState.bodyLogs).filter(d => d <= dateStr && appState.bodyLogs[d] && appState.bodyLogs[d].weight > 0).sort();
       const W = bdates.length ? appState.bodyLogs[bdates[bdates.length - 1]].weight : 64;
       const wNote = bdates.length ? `体重 ${W}kg（${bdates[bdates.length - 1].slice(5).replace('-', '/')} の記録）で計算` : '体重が未入力のため 64kg で計算（体重を入力すると自動で更新）';
@@ -1982,27 +2029,34 @@
       const r10 = n => Math.round(n / 10) * 10;
       const r05 = n => Math.max(0.5, Math.round(n * 2) / 2);
       const pTotal = r5(W * 1.7);
-      const protein = [0.22, 0.26, 0.08, 0.22, 0.22].map(x => Math.min(30, Math.max(5, r5(pTotal * x))));
-      const cPerKg = isTrain ? (cardioCount >= 2 ? 4.5 : 4.0) : 3.0;
+      const protein = (isTrain ? [0.22, 0.26, 0.08, 0.22, 0.22] : [0.24, 0.27, 0.14, 0.27, 0.08]).map(x => Math.min(30, Math.max(5, r5(pTotal * x))));
+      const cPerKg = dayType === 'strength' ? (cardioCount >= 2 ? 4.5 : 4.0) : (dayType === 'cardio' ? 3.5 : 3.0);
       const cTotal = r5(W * cPerKg);
-      const carbs = [0.25, 0.25, 0.15, 0.15, 0.20].map(x => r5(cTotal * x));
+      const carbs = (isTrain ? [0.25, 0.25, 0.15, 0.15, 0.20] : [0.28, 0.28, 0.12, 0.27, 0.05]).map(x => r5(cTotal * x));
       const rice = c => `ご飯 ${r10(c / 0.37)}g`;
       const udon = c => `うどん（ゆで）${r10(c / 0.208)}g`;
       const potato = c => `さつまいも（蒸し）${r10(c / 0.29)}g`;
       const bread = c => `食パン6枚切 ${r05(c / 26)}枚`;
       const banana = c => `バナナ ${r05(c / 21)}本`;
       const onigiri = c => `おにぎり ${r05(c / 38)}個`;
-      const slots = [
+      const slotsTrain = [
         { name: '朝', tag: '', p: protein[0], c: carbs[0], pf: '卵2個（約12g）＋納豆1パック（約8g）＋無脂肪ヨーグルト', cf: `${rice(carbs[0])} または ${bread(carbs[0])}` },
         { name: '昼', tag: '', p: protein[1], c: carbs[1], pf: '鶏むね肉・鮭・サバ水煮など手のひら1枚（約100g・たんぱく質22〜25g）＋豆腐', cf: `${rice(carbs[1])} / ${udon(carbs[1])} / ${potato(carbs[1])} のどれか` },
         { name: isTrain ? 'トレ前の軽食（開始の60〜90分前）' : '間食（任意）', tag: '', p: protein[2], c: carbs[2], pf: '無脂肪ヨーグルト1個（約5〜8g）／ゆで卵1個（約6g）／サラダチキンバー1本', cf: `${onigiri(carbs[2])} または ${banana(carbs[2])}（下のコンビニ例から選ぶ）` },
         { name: isTrain ? '夜①：トレ終了後30分以内' : '夜の補食（任意）', tag: '', p: protein[3], c: carbs[3], pf: 'ホエイプロテイン1杯（約20〜25g）／サラダチキン1個（約25g）', cf: `${onigiri(carbs[3])} または ${banana(carbs[3])}＋水500ml` },
         { name: '夜②：夕食', tag: '', p: protein[4], c: carbs[4], pf: '焼き魚・鶏むね・豆腐など（約25g）。揚げ物は避ける', cf: `${rice(carbs[4])} / もち麦ご飯 ${r10(carbs[4] / 0.35)}g / ${potato(carbs[4])}` }
       ];
+      const slots = isTrain ? slotsTrain : [
+        slotsTrain[0], slotsTrain[1],
+        { name: '間食（15時ごろ）', p: protein[2], c: carbs[2], pf: '無脂肪ヨーグルト／ゆで卵／サラダチキンバー', cf: `${banana(carbs[2])} または ${onigiri(carbs[2])}` },
+        { name: '夕食', p: protein[3], c: carbs[3], pf: '焼き魚・鶏むね・豆腐など（約30g）。揚げ物は避ける', cf: `${rice(carbs[3])} / もち麦ご飯 ${r10(carbs[3] / 0.35)}g / ${potato(carbs[3])}` },
+        { name: '就寝前（任意）', p: protein[4], c: carbs[4], pf: '無脂肪ヨーグルトか牛乳（約10g）', cf: carbs[4] >= 10 ? banana(carbs[4]) : '糖質は不要' }
+      ];
+      const dayLabel = dayType === 'strength' ? (cardioCount >= 2 ? 'トレ日・スタジオ多め' : 'トレ日') : (dayType === 'cardio' ? 'スタジオ日' : '休養日');
       const dLabel = `${dateStr.slice(5).replace('-', '/')}（${WEEKDAY_LABELS[dow]}）`;
       el.innerHTML = `
         <div>
-          <h3 class="text-sm font-extrabold text-white">🍚 ${dLabel}の栄養（${isTrain ? (cardioCount >= 2 ? 'トレ日・スタジオ多め' : 'トレ日') : '休養日'}）</h3>
+          <h3 class="text-sm font-extrabold text-white">🍚 ${dLabel}の栄養（${dayLabel}）</h3>
           <p class="text-[11px] text-slate-400">前日の夜か当日の朝に準備 ／ ${wNote}</p>
         </div>
         <div class="grid grid-cols-3 gap-2 text-center">
@@ -2032,7 +2086,7 @@
             <li>避けるもの：揚げ物・菓子パン・チョコ・スナック（脂質が多く、胃が重くなる）</li>
           </ul>
         </details>
-        <p class="text-[10px] text-slate-500 leading-relaxed">目安の計算：たんぱく質は体重×約1.7g、糖質は体重×約${cPerKg}g。1回のたんぱく質は30g以内に収めています。食品の数値は「約」で、商品で変わります。持病や健診結果に合わせた量は、医師・管理栄養士に確認してください。</p>`;
+        <p class="text-[10px] text-slate-500 leading-relaxed">${isTrain ? '' : '休養日も筋肉は回復・成長するため、たんぱく質はトレ日と同じ量にしています（糖質は少なめ）。メニューを変えると、この表示も自動で変わります。<br>'}目安の計算：たんぱく質は体重×約1.7g、糖質は体重×約${cPerKg}g。1回のたんぱく質は30g以内に収めています。食品の数値は「約」で、商品で変わります。持病や健診結果に合わせた量は、医師・管理栄養士に確認してください。</p>`;
     }
 
     function renderTodayTab() {
@@ -2396,7 +2450,11 @@
     };
 
     window.removeExerciseFromToday = function(exIdx) {
-      appState.logs[selectedDateStr].exercises.splice(exIdx, 1);
+      const exsT = appState.logs[selectedDateStr].exercises;
+      const rid = exsT[exIdx].exerciseId;
+      if (rid === 'ex_calf_press' && exsT.some(e => e.exerciseId === 'ex_leg_press')) { showToast('カーフプレスはレッグプレスと一緒に行います'); return; }
+      exsT.splice(exIdx, 1);
+      if (rid === 'ex_leg_press') { const ci = exsT.findIndex(e => e.exerciseId === 'ex_calf_press'); if (ci >= 0) exsT.splice(ci, 1); }
       saveAppState();
       renderTodayTab();
       showToast('メニューを削除しました');
@@ -2535,7 +2593,11 @@
     };
 
     window.removePlanExercise = function(idx) {
-      appState.weeklyPlan[selectedPlanDay].exercises.splice(idx, 1);
+      const lst = appState.weeklyPlan[selectedPlanDay].exercises;
+      const rid = lst[idx];
+      if (rid === 'ex_calf_press' && lst.includes('ex_leg_press')) { showToast('カーフプレスはレッグプレスと一緒に行います'); return; }
+      lst.splice(idx, 1);
+      if (rid === 'ex_leg_press') { const ci = lst.indexOf('ex_calf_press'); if (ci >= 0) lst.splice(ci, 1); }
       saveAppState();
       renderPlanTab();
     };
@@ -2966,6 +3028,7 @@ function aggregateAnalyticsData() {
           if (isCardioExercise(m) || !(m.category in counts)) return;
           if (!(en.exerciseId in bestCache)) bestCache[en.exerciseId] = getBest1RMForExercise(en.exerciseId);
           const n = (en.sets || []).filter(st => isEffectiveSet(st, m, bestCache[en.exerciseId])).length;
+          if (m.sub === 'ふくらはぎ') { counts['脚:ふくらはぎ'] = (counts['脚:ふくらはぎ'] || 0) + n; return; }
           counts[m.category] += n;
           if (m.sub) counts[m.category + ':' + m.sub] = (counts[m.category + ':' + m.sub] || 0) + n;
         });
@@ -3000,8 +3063,9 @@ function aggregateAnalyticsData() {
     function planMainSetsForExercise(exId, dateStr) {
       const m = getExerciseById(exId);
       if (isCardioExercise(m) || !BODY_PARTS.includes(m.category)) return null;
+      if (m.sub === 'ふくらはぎ') return 3;
       const part = m.category;
-      const isPartEx = id => { const x = getExerciseById(id); return x.category === part && !isCardioExercise(x); };
+      const isPartEx = id => { const x = getExerciseById(id); return x.category === part && !isCardioExercise(x) && x.sub !== 'ふくらはぎ'; };
       const todayPlan = appState.weeklyPlan[getDayOfWeekFromStr(dateStr)] || { exercises: [] };
       const same = todayPlan.exercises.filter(isPartEx);
       if (!same.includes(exId)) return null;
@@ -3034,6 +3098,94 @@ function aggregateAnalyticsData() {
         n++;
       });
       return n;
+    }
+
+    function evaluateWeekParts(weekDates, prevDates, targets) {
+      const info = {};
+      BODY_PARTS.forEach(b => { info[b] = { eff: 0, total: 0, rirs: [], days: {}, top: {}, topPrev: {}, tired: 0 }; });
+      const scan = (dates, isPrev) => dates.forEach(d => {
+        if (!isOnOrAfterStart(d)) return;
+        const log = appState.logs[d]; if (!log || !log.exercises) return;
+        log.exercises.forEach(en => {
+          const m = getExerciseById(en.exerciseId);
+          if (isCardioExercise(m) || !(m.category in info) || m.sub === 'ふくらはぎ') return;
+          const best = getBest1RMForExercise(en.exerciseId);
+          (en.sets || []).forEach(st => {
+            if (!st.completed || st.isWarmup) return;
+            const w = parseFloat(st.weight) || 0;
+            const e1 = w > 0 ? calculateEpley1RM(w, st.reps) : 0;
+            const store = isPrev ? info[m.category].topPrev : info[m.category].top;
+            if (e1 > (store[en.exerciseId] || 0)) store[en.exerciseId] = e1;
+            if (isPrev) return;
+            const I = info[m.category];
+            I.total++; I.days[d] = (I.days[d] || 0) + 1;
+            if (isEffectiveSet(st, m, best)) I.eff++;
+            if (st.rir !== undefined && st.rir !== null) I.rirs.push(st.rir);
+          });
+        });
+      });
+      scan(weekDates, false); scan(prevDates, true);
+      const grade = (r, hi, mid, low) => r >= hi ? '◎' : (r >= mid ? '○' : (r >= low ? '△' : '×'));
+      const out = {};
+      BODY_PARTS.forEach(part => {
+        const I = info[part], T = targets[part];
+        const dayList = Object.keys(I.days).sort();
+        const amount = grade(I.eff / T, 0.9, 0.7, 0.4);
+        let gapMin = 99;
+        for (let i = 1; i < dayList.length; i++) gapMin = Math.min(gapMin, (new Date(dayList[i]) - new Date(dayList[i - 1])) / 86400000);
+        const freq = dayList.length >= 2 ? (gapMin >= 2 ? '◎' : '○') : (dayList.length === 1 ? '△' : '×');
+        const share = I.total ? I.eff / I.total : null;
+        const quality = share === null ? '－' : grade(share, 0.8, 0.6, 0.4);
+        const avgRir = I.rirs.length ? I.rirs.reduce((a, b) => a + b, 0) / I.rirs.length : null;
+        let up = 0, down = 0;
+        Object.keys(I.top).forEach(id => { const pv = I.topPrev[id]; if (pv) { if (I.top[id] >= pv * 1.01) up++; else if (I.top[id] <= pv * 0.97) down++; } });
+        const growth = (up + down === 0 && !Object.keys(I.top).some(id => I.topPrev[id])) ? '－' : (down > 0 ? '↓' : (up > 0 ? '↑' : '→'));
+        const maxDay = Math.max(0, ...Object.values(I.days));
+        const load = maxDay > 12 ? '△' : '◎';
+        const notes = [];
+        if (I.eff < T * 0.7) notes.push(`量：あと${T - I.eff}セット`);
+        if (dayList.length === 1) notes.push('頻度：週1回のみ。2回に分けると質を保てます');
+        if (gapMin < 2) notes.push('間隔：同じ部位が連日。48時間あけてください');
+        if (share !== null && share < 0.6) notes.push('質：余裕が大きいセットが多い。重量か回数を上げる余地');
+        if (avgRir !== null && avgRir < 0.5) notes.push('強度：限界まで追い込みすぎ。疲労に注意');
+        if (growth === '↓') notes.push('伸び：前週より重量×回数が低下。回復を確認');
+        if (maxDay > 12) notes.push(`負担：1日${maxDay}セットは多め。分割を`);
+        out[part] = { eff: I.eff, T, amount, freq, quality, growth, load, avgRir, days: dayList.length, notes };
+      });
+      return out;
+    }
+
+    function renderWeekEvaluation(weekDates, prevDates, targets) {
+      const el = document.getElementById('weekly-part-eval');
+      if (!el) return;
+      const ev = evaluateWeekParts(weekDates, prevDates, targets);
+      const cnt = {}; BODY_PARTS.forEach(b => { cnt[b] = ev[b].eff; });
+      const push = cnt['胸'] + cnt['肩'] + (countWeeklySetsByPart(weekDates)['腕:三頭'] || 0);
+      const pull = cnt['背中'] + (countWeeklySetsByPart(weekDates)['腕:二頭'] || 0);
+      const avgAch = Math.round(BODY_PARTS.reduce((a, b) => a + Math.min(1, ev[b].eff / ev[b].T), 0) / BODY_PARTS.length * 100);
+      const weakest = BODY_PARTS.slice().sort((a, b) => ev[a].eff / ev[a].T - ev[b].eff / ev[b].T)[0];
+      const tiredDays = weekDates.filter(d => appState.conditions[d] === 'tired').length;
+      const upperLower = (cnt['胸'] + cnt['背中'] + cnt['肩']) / Math.max(1, cnt['脚']);
+      const sum = [];
+      if (weekDates[6] >= getTodayDateString()) sum.push('<span class="text-amber-300">※この週はまだ途中のため、評価は暫定です（週末に確定）</span>');
+      sum.push(`全体の目標達成率：<b>${avgAch}%</b>（最も遅れている部位：<b>${weakest}</b> ${ev[weakest].eff}/${ev[weakest].T}）`);
+      if (push + pull > 0) sum.push(`バランス：押す系 ${push}セット ／ 引く系 ${pull}セット` + (pull < push ? '（引く系が少なめ。肩・姿勢のため背中を増やす）' : '（良好）'));
+      if (cnt['脚'] > 0) sum.push(`上半身：下半身 ＝ ${upperLower.toFixed(1)}：1` + (upperLower > 3 ? '（脚が少なめ）' : ''));
+      if (tiredDays > 0) sum.push(`疲労の申告：${tiredDays}日。` + (tiredDays >= 3 ? '回復を優先してください' : '様子を見ながら'));
+      el.innerHTML = `
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1">
+          <div class="text-xs font-black text-white">📋 この週の多角評価</div>
+          ${sum.map(t => `<p class="text-[11px] text-slate-300 leading-relaxed">${t}</p>`).join('')}
+        </div>
+        ${BODY_PARTS.map(part => { const e = ev[part]; return `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-white">${part}</span>
+              <span class="text-[11px] font-mono font-extrabold text-slate-200">量${e.amount} 頻度${e.freq}(${e.days}回) 質${e.quality} 伸び${e.growth} 負担${e.load}</span>
+            </div>
+            ${e.notes.length ? e.notes.map(t => `<p class="text-[11px] text-amber-300 leading-snug">・${t}</p>`).join('') : '<p class="text-[11px] text-emerald-300">・特に問題なし</p>'}
+          </div>`; }).join('')}
+        <p class="text-[10px] text-slate-500 leading-relaxed">◎良好 ○まずまず △要改善 ×不足。量＝目標に対する有効セット、頻度＝実施日数と間隔、質＝余裕0〜2回のセットの割合、伸び＝前週との推定1RM比較（↑上昇 →維持 ↓低下）、負担＝1日のセット数。</p>`;
     }
 
     let partWeekOffset = 0;
@@ -3078,6 +3230,7 @@ function aggregateAnalyticsData() {
             <div class="h-2.5 rounded-full bg-slate-800 overflow-hidden mt-1"><div class="h-full ${color}" style="width:${pct}%"></div></div>
           </div>`;
       }).join('');
+      renderWeekEvaluation(thisWeek, lastWeek, targets);
     }
 
     function renderAnalyticsTab() {
@@ -3214,14 +3367,16 @@ function aggregateAnalyticsData() {
       if (pickerTargetMode === 'today') {
         ensureLogExistsForDate(selectedDateStr, false);
         appState.logs[selectedDateStr].exercises.push(buildExerciseLogEntry(exId, selectedDateStr));
+        ensureCalfInLog(appState.logs[selectedDateStr]);
         saveAppState();
         renderTodayTab();
-        showToast('本日のメニューに追加しました');
+        showToast(exId === 'ex_leg_press' ? 'レッグプレスとカーフプレスを追加しました' : '本日のメニューに追加しました');
       } else {
         appState.weeklyPlan[selectedPlanDay].exercises.push(exId);
+        appState.weeklyPlan[selectedPlanDay].exercises = ensureCalfWithLegPress(appState.weeklyPlan[selectedPlanDay].exercises);
         saveAppState();
         renderPlanTab();
-        showToast(`${WEEKDAY_LABELS[selectedPlanDay]}曜プランに追加しました`);
+        showToast(`${WEEKDAY_LABELS[selectedPlanDay]}曜プランに追加しました${exId === 'ex_leg_press' ? '（カーフプレスも一緒に追加）' : ''}`);
       }
       document.getElementById('exercise-picker-modal').classList.add('hidden');
     };
