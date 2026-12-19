@@ -29,6 +29,9 @@
   </script>
 
   <style>
+    .drag-handle { touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab; }
+    .ex-card-shift { transition: transform 0.15s ease; }
+    .ex-card-collapsed { max-height: 84px; overflow: hidden; }
     * {
       -webkit-tap-highlight-color: transparent;
       box-sizing: border-box;
@@ -327,13 +330,16 @@
       <div id="nutrition-plan-card" class="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-4 space-y-3"></div>
 
       <!-- ⑤ 本日の種目・スタジオカード一覧 -->
+      <div class="pt-1">
+        <button id="open-add-today-exercise-btn" type="button" class="w-full py-3.5 rounded-2xl border-2 border-dashed border-slate-700 hover:border-emerald-500/60 hover:bg-emerald-500/5 text-slate-200 hover:text-emerald-300 text-sm font-black flex items-center justify-center gap-2 transition active:scale-99">
+          <span class="text-lg">＋</span> 今日のメニューに種目・スタジオを追加
+        </button>
+      </div>
       <div id="today-exercises-container" class="space-y-3"></div>
 
       <!-- ⑥ 種目・スタジオ追加 ＆ トレーニング終了確定ボタン -->
       <div class="space-y-2.5 pt-1">
-        <button id="open-add-today-exercise-btn" type="button" class="w-full py-3.5 rounded-2xl border-2 border-dashed border-slate-700 hover:border-emerald-500/60 hover:bg-emerald-500/5 text-slate-200 hover:text-emerald-300 text-sm font-black flex items-center justify-center gap-2 transition active:scale-99">
-          <span class="text-lg">＋</span> 今日のメニューに種目・スタジオを追加
-        </button>
+
 
         <button id="finish-workout-bottom-btn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-black text-base shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 active:scale-98 transition">
           <span>🏁</span> 本日のトレーニングを終了する
@@ -2478,7 +2484,8 @@
     function moveBtnsHtml(kind, idx, len) {
       const fn = kind === 'plan' ? 'movePlanExercise' : 'moveTodayExercise';
       const base = 'w-8 h-8 rounded-lg bg-slate-800 text-slate-300 text-xs font-black flex items-center justify-center active:scale-95';
-      return `<button type="button" ${idx === 0 ? 'disabled' : ''} onclick="${fn}(${idx}, -1)" aria-label="上へ" class="${base} ${idx === 0 ? 'opacity-30' : ''}">▲</button>` +
+      const handle = kind === 'today' ? `<div class="drag-handle ${base}" data-idx="${idx}" role="button" aria-label="ドラッグで並べ替え" style="font-size:15px">☰</div>` : '';
+      return handle + `<button type="button" ${idx === 0 ? 'disabled' : ''} onclick="${fn}(${idx}, -1)" aria-label="上へ" class="${base} ${idx === 0 ? 'opacity-30' : ''}">▲</button>` +
              `<button type="button" ${idx >= len - 1 ? 'disabled' : ''} onclick="${fn}(${idx}, 1)" aria-label="下へ" class="${base} ${idx >= len - 1 ? 'opacity-30' : ''}">▼</button>`;
     }
 
@@ -3890,6 +3897,80 @@ function aggregateAnalyticsData() {
       timerRemainingSeconds = timerTotalSeconds;
       updateTimerUI();
     }
+  
+    // ===== 本日のメニュー：ドラッグで並べ替え =====
+    (function setupTodayDragSort() {
+      const container = document.getElementById('today-exercises-container');
+      if (!container) return;
+      let st = null, scrollTimer = null, lastY = 0;
+      const update = () => {
+        if (!st) return;
+        const pageY = lastY + window.scrollY;
+        const dy = pageY - st.startPageY;
+        const dragCenter = st.rects[st.from].center + dy;
+        let newIdx = st.from;
+        st.rects.forEach((r, j) => { if (j !== st.from) { if (j > st.from && r.center < dragCenter) newIdx = Math.max(newIdx, j); if (j < st.from && r.center > dragCenter) newIdx = Math.min(newIdx, j); } });
+        st.newIdx = newIdx;
+        const step = st.rects[st.from].height + st.gap;
+        st.cards.forEach((c, j) => {
+          if (j === st.from) { c.style.transform = `translateY(${dy}px) scale(1.02)`; return; }
+          let t = 0;
+          if (j > st.from && j <= newIdx) t = -step;
+          if (j < st.from && j >= newIdx) t = step;
+          c.style.transform = t ? `translateY(${t}px)` : '';
+        });
+      };
+      const stop = (commit) => {
+        if (!st) return;
+        clearInterval(scrollTimer); scrollTimer = null;
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onCancel);
+        const { from, newIdx, cards } = st;
+        cards.forEach(c => { c.style.transform = ''; c.style.zIndex = ''; c.style.boxShadow = ''; c.classList.remove('ex-card-shift'); c.classList.remove('ex-card-collapsed'); });
+        st = null;
+        if (commit && newIdx !== from) {
+          const arr = appState.logs[selectedDateStr].exercises;
+          const [moved] = arr.splice(from, 1);
+          arr.splice(newIdx, 0, moved);
+          saveAppState();
+          renderTodayTab();
+        }
+      };
+      const onMove = (e) => {
+        if (!st) return;
+        e.preventDefault();
+        lastY = e.clientY;
+        clearInterval(scrollTimer);
+        const dir = e.clientY < 110 ? -1 : (e.clientY > window.innerHeight - 150 ? 1 : 0);
+        if (dir) scrollTimer = setInterval(() => { window.scrollBy(0, dir * 12); update(); }, 16);
+        update();
+      };
+      const onUp = () => stop(true);
+      const onCancel = () => stop(false);
+      container.addEventListener('pointerdown', (e) => {
+        const h = e.target.closest('.drag-handle');
+        if (!h || st) return;
+        const cards = Array.from(container.children);
+        const card = h.closest('#today-exercises-container > *');
+        const from = cards.indexOf(card);
+        if (from < 0 || cards.length < 2) return;
+        e.preventDefault();
+        cards.forEach(c => c.classList.add('ex-card-collapsed'));
+        const hr = h.getBoundingClientRect();
+        const handlePageY = hr.top + hr.height / 2 + window.scrollY;
+        const rects = cards.map(c => { const r = c.getBoundingClientRect(); return { top: r.top + window.scrollY, height: r.height, center: r.top + window.scrollY + r.height / 2 }; });
+        const gap = cards.length > 1 ? Math.max(0, rects[1].top - (rects[0].top + rects[0].height)) : 12;
+        st = { cards, from, newIdx: from, rects, gap, startPageY: handlePageY };
+        lastY = e.clientY;
+        cards.forEach((c, j) => { if (j !== from) c.classList.add('ex-card-shift'); });
+        card.style.zIndex = '30'; card.style.boxShadow = '0 10px 30px rgba(0,0,0,0.6)';
+        update();
+        document.addEventListener('pointermove', onMove, { passive: false });
+        document.addEventListener('pointerup', onUp);
+        document.addEventListener('pointercancel', onCancel);
+      });
+    })();
   </script>
 </body>
 </html>
