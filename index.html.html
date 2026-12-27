@@ -218,66 +218,6 @@
         </div>
       </div>
 
-      <!-- ③ 体組成 & 本日のコンディション3択 -->
-      <div class="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 shadow-sm space-y-3">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
-            <h2 class="text-sm font-black text-white">体組成 ＆ コンディション</h2>
-          </div>
-          <div class="flex items-center gap-1.5 text-xs font-extrabold">
-            <span id="lbm-badge" class="px-2 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">LBM: --.- kg</span>
-            <span id="bmi-badge" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-200">BMI: --.-</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2">
-          <div>
-            <label for="height-input" class="block text-xs font-extrabold text-slate-300 mb-1 text-center">身長 (cm)</label>
-            <input type="text" inputmode="decimal" id="height-input" placeholder="169" class="w-full medium-num-input bg-slate-950 border-2 border-slate-700 rounded-xl text-center text-white focus:outline-none focus:border-cyan-400" />
-          </div>
-          <div>
-            <label for="weight-input" class="block text-xs font-extrabold text-slate-300 mb-1 text-center">体重 (kg)</label>
-            <input type="text" inputmode="decimal" id="weight-input" placeholder="63.6" class="w-full medium-num-input bg-slate-950 border-2 border-slate-700 rounded-xl text-center text-white focus:outline-none focus:border-cyan-400" />
-          </div>
-          <div>
-            <label for="bodyfat-input" class="block text-xs font-extrabold text-slate-300 mb-1 text-center">体脂肪 (%)</label>
-            <input type="text" inputmode="decimal" id="bodyfat-input" placeholder="16.9" class="w-full medium-num-input bg-slate-950 border-2 border-slate-700 rounded-xl text-center text-white focus:outline-none focus:border-cyan-400" />
-          </div>
-        </div>
-
-        <button id="save-body-btn" type="button" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 font-black text-sm transition shadow-md shadow-cyan-500/20">
-          体組成を保存する
-        </button>
-
-        <div class="pt-2.5 border-t border-slate-800/90 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold text-slate-300">本日のコンディション</span>
-            <span id="condition-effect-label" class="text-xs font-extrabold text-emerald-400">普通（標準プラン）</span>
-          </div>
-          <div class="grid grid-cols-3 gap-2" id="condition-selector-group">
-            <button type="button" data-condition="great" class="cond-btn py-2 px-1 rounded-xl border-2 text-xs font-black transition flex flex-col items-center justify-center gap-0.5">
-              <span class="text-base">🔥</span>
-              <span>好調・攻める</span>
-            </button>
-            <button type="button" data-condition="normal" class="cond-btn py-2 px-1 rounded-xl border-2 text-xs font-black transition flex flex-col items-center justify-center gap-0.5">
-              <span class="text-base">⚡</span>
-              <span>普通・通常</span>
-            </button>
-            <button type="button" data-condition="tired" class="cond-btn py-2 px-1 rounded-xl border-2 text-xs font-black transition flex flex-col items-center justify-center gap-0.5">
-              <span class="text-base">🛡️</span>
-              <span>疲労・軽め</span>
-            </button>
-          </div>
-          <div id="deload-action-bar" class="hidden bg-amber-500/15 border border-amber-500/40 rounded-xl p-2.5 flex items-center justify-between gap-2">
-            <p class="text-xs text-amber-200 font-bold leading-snug">疲労・腰配慮：本番重量を約10%軽減</p>
-            <button id="apply-deload-today-btn" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-black active:scale-95">
-              重量10%減
-            </button>
-          </div>
-        </div>
-      </div>
-
       <!-- ④ 日付ナビゲーション ＆ 週間実績不足メニュー補充バナー -->
       <div class="bg-slate-900/95 border border-slate-800 rounded-2xl p-3 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
@@ -325,9 +265,6 @@
           </div>
         </div>
       </div>
-
-      <!-- 栄養準備カード -->
-      <div id="nutrition-plan-card" class="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-4 space-y-3"></div>
 
       <!-- ⑤ 本日の種目・スタジオカード一覧 -->
       <div class="pt-1">
@@ -416,6 +353,67 @@
         <button type="button" data-period="week" class="period-btn py-2 rounded-xl text-xs font-extrabold transition bg-emerald-500 text-slate-950">週次</button>
         <button type="button" data-period="month" class="period-btn py-2 rounded-xl text-xs font-extrabold transition text-slate-400">月次</button>
         <button type="button" data-period="year" class="period-btn py-2 rounded-xl text-xs font-extrabold transition text-slate-400">年次</button>
+      </div>
+
+      <!-- 体組成 & 本日のコンディション3択（分析・履歴タブ） -->
+      <div class="bg-slate-900/95 border border-slate-800 rounded-2xl p-3.5 shadow-sm space-y-3">
+        <p id="body-card-date" class="text-[11px] font-bold text-cyan-300"></p>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+            <h2 class="text-sm font-black text-white">体組成 ＆ コンディション</h2>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs font-extrabold">
+            <span id="lbm-badge" class="px-2 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">LBM: --.- kg</span>
+            <span id="bmi-badge" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-200">BMI: --.-</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label for="height-input" class="block text-xs font-extrabold text-slate-300 mb-1 text-center">身長 (cm)</label>
+            <input type="text" inputmode="decimal" id="height-input" placeholder="169" class="w-full medium-num-input bg-slate-950 border-2 border-slate-700 rounded-xl text-center text-white focus:outline-none focus:border-cyan-400" />
+          </div>
+          <div>
+            <label for="weight-input" class="block text-xs font-extrabold text-slate-300 mb-1 text-center">体重 (kg)</label>
+            <input type="text" inputmode="decimal" id="weight-input" placeholder="63.6" class="w-full medium-num-input bg-slate-950 border-2 border-slate-700 rounded-xl text-center text-white focus:outline-none focus:border-cyan-400" />
+          </div>
+          <div>
+            <label for="bodyfat-input" class="block text-xs font-extrabold text-slate-300 mb-1 text-center">体脂肪 (%)</label>
+            <input type="text" inputmode="decimal" id="bodyfat-input" placeholder="16.9" class="w-full medium-num-input bg-slate-950 border-2 border-slate-700 rounded-xl text-center text-white focus:outline-none focus:border-cyan-400" />
+          </div>
+        </div>
+
+        <button id="save-body-btn" type="button" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 font-black text-sm transition shadow-md shadow-cyan-500/20">
+          体組成を保存する
+        </button>
+
+        <div class="pt-2.5 border-t border-slate-800/90 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-slate-300">本日のコンディション</span>
+            <span id="condition-effect-label" class="text-xs font-extrabold text-emerald-400">普通（標準プラン）</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2" id="condition-selector-group">
+            <button type="button" data-condition="great" class="cond-btn py-2 px-1 rounded-xl border-2 text-xs font-black transition flex flex-col items-center justify-center gap-0.5">
+              <span class="text-base">🔥</span>
+              <span>好調・攻める</span>
+            </button>
+            <button type="button" data-condition="normal" class="cond-btn py-2 px-1 rounded-xl border-2 text-xs font-black transition flex flex-col items-center justify-center gap-0.5">
+              <span class="text-base">⚡</span>
+              <span>普通・通常</span>
+            </button>
+            <button type="button" data-condition="tired" class="cond-btn py-2 px-1 rounded-xl border-2 text-xs font-black transition flex flex-col items-center justify-center gap-0.5">
+              <span class="text-base">🛡️</span>
+              <span>疲労・軽め</span>
+            </button>
+          </div>
+          <div id="deload-action-bar" class="hidden bg-amber-500/15 border border-amber-500/40 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <p class="text-xs text-amber-200 font-bold leading-snug">疲労・腰配慮：本番重量を約10%軽減</p>
+            <button id="apply-deload-today-btn" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-black active:scale-95">
+              重量10%減
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="bg-gradient-to-r from-emerald-950/70 to-cyan-950/70 border border-emerald-500/40 rounded-2xl p-3.5 space-y-2">
@@ -718,7 +716,8 @@
         <button type="button" data-cat="腕" class="picker-cat-btn px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold shrink-0">腕</button>
         <button type="button" data-cat="体幹" class="picker-cat-btn px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold shrink-0">体幹</button>
       </div>
-      <div id="picker-exercise-list" class="space-y-2 overflow-y-auto flex-1 pr-1"></div>
+      <div id="picker-category-heading" class="mt-2 pt-3 pb-2 px-1 border-b border-slate-700 text-sm font-black text-white"></div>
+      <div id="picker-exercise-list" class="space-y-2 overflow-y-auto flex-1 pr-1 pt-2"></div>
     </div>
   </div>
 
@@ -1967,6 +1966,8 @@
     }
 
     function updateBodyAndConditionUI() {
+      const dcap = document.getElementById('body-card-date');
+      if (dcap) dcap.textContent = `📅 記録する日：${selectedDateStr.slice(5).replace('-', '/')}（${WEEKDAY_LABELS[getDayOfWeekFromStr(selectedDateStr)]}）※「本日のトレ」で選んでいる日付です`;
       const h = appState.profile.heightCm ? +parseFloat(appState.profile.heightCm).toFixed(1) : 169;
       document.getElementById('height-input').value = h;
 
@@ -2107,7 +2108,6 @@
       updateSessionTimeBarUI();
       updateBodyAndConditionUI();
       renderPostWorkoutNutrition(Boolean(dayLog.endTime || lastFinishedDateStr));
-      renderNutritionPlanCard();
 
       const gaps = analyzeWeeklyGaps(selectedDateStr);
       const gapBanner = document.getElementById('today-weekly-gap-banner');
@@ -3295,6 +3295,7 @@ function aggregateAnalyticsData() {
         { data: bodyDates.map(d => appState.bodyLogs[d].bodyFat > 0 ? appState.bodyLogs[d].bodyFat : null), color: '#fbbf24', type: 'line', dashed: true, axis: 'right' }
       ], bodyDates.map(d => d.slice(5).replace('-', '/')));
 
+      updateBodyAndConditionUI();
       renderWeeklyPartVolume();
       renderHistoryDetailViewer();
     }
@@ -3352,7 +3353,13 @@ function aggregateAnalyticsData() {
         ? appState.exercises
         : appState.exercises.filter(e => e.category === pickerSelectedCategory);
 
-      document.getElementById('picker-exercise-list').innerHTML = filtered.map(ex => {
+      const catNames = { 'ALL': 'すべて', 'cardio': 'スタジオ・有酸素' };
+      document.getElementById('picker-category-heading').textContent = `${catNames[pickerSelectedCategory] || pickerSelectedCategory}　${filtered.length}件`;
+      const listEl = document.getElementById('picker-exercise-list');
+      listEl.style.pointerEvents = 'none';
+      setTimeout(() => { listEl.style.pointerEvents = ''; }, 450);
+      listEl.scrollTop = 0;
+      listEl.innerHTML = filtered.map(ex => {
         const badge = isCardioExercise(ex)
           ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">スタジオ/有酸素 (${ex.defaultWeight}分)</span>`
           : `<span class="px-2 py-0.5 rounded bg-slate-800 text-cyan-400 text-[10px] font-bold">${ex.category}</span>`;
